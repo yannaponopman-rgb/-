@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบจองโต๊ะ - Table Booking System</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;700&display=swap');
+        body { font-family: 'Sarabun', sans-serif; }
+        .timeline-grid { display: grid; grid-template-columns: 120px repeat(24, minmax(60px, 1fr)); }
+        .booking-block { transition: all 0.2s; cursor: pointer; }
+        .booking-block:hover { filter: brightness(90%); transform: translateY(-1px); }
+        .hide-scroll::-webkit-scrollbar { display: none; }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800">
+
+
+    <!-- Header -->
+    <header class="bg-indigo-700 text-white shadow-lg p-4 sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto flex justify-between items-center">
+            <h1 class="text-2xl font-bold flex items-center gap-2">
+                <i class="fas fa-calendar-check"></i> ระบบจองห้องและอุปกรณ์
+            </h1>
+            <div id="current-date-display" class="bg-indigo-800 px-4 py-1 rounded-full text-sm"></div>
+        </div>
+    </header>
+
+
+    <main class="max-w-7xl mx-auto p-4 lg:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- Left Column: Controls -->
+        <aside class="lg:col-span-3 space-y-6">
+            <button onclick="ui.openBookingModal()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-4 rounded-xl shadow-md flex items-center justify-center gap-2 transition">
+                <i class="fas fa-plus"></i> สร้างการจองใหม่
+            </button>
+
+
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100">
+                <h3 class="font-bold mb-4 flex items-center gap-2 text-indigo-700">
+                    <i class="fas fa-filter"></i> ตัวกรองทรัพยากร
+                </h3>
+                <div class="space-y-4">
+                    <div>
+                        <label class="text-sm text-gray-500 mb-1 block">ค้นหาตามชื่อ</label>
+                        <input type="text" id="search-input" oninput="ui.renderResources()" placeholder="ระบุชื่อโต๊ะ/ห้อง..." class="w-full border rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="text-sm text-gray-500 mb-2 block">สิ่งอำนวยความสะดวก</label>
+                        <div id="feature-filters" class="space-y-2">
+                            <!-- JS dynamic render filters -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+
+            <!-- Mini Calendar View Trigger -->
+            <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100">
+                <h3 class="font-bold mb-2 flex items-center gap-2 text-indigo-700">
+                    <i class="fas fa-calendar-alt"></i> เลือกวันที่ดู
+                </h3>
+                <input type="date" id="date-picker" onchange="app.changeViewDate(this.value)" class="w-full border rounded-lg px-3 py-2 outline-none">
+            </div>
+        </aside>
+
+
+        <!-- Right Column: Main Display -->
+        <section class="lg:col-span-9 space-y-6">
+            <!-- Tabs -->
+            <div class="flex border-b border-gray-200">
+                <button onclick="ui.switchTab('rooms')" id="tab-rooms" class="px-6 py-3 font-medium text-indigo-600 border-b-2 border-indigo-600 transition">จองโต๊ะและห้อง</button>
+                <button onclick="ui.switchTab('my-bookings')" id="tab-my-bookings" class="px-6 py-3 font-medium text-gray-500 hover:text-indigo-600 transition">การจองของฉัน</button>
+            </div>
+
+
+            <!-- Resource Cards Area -->
+            <div id="resource-area" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- JS dynamic render cards -->
+            </div>
+
+
+            <!-- Timeline View (Gantt Chart Style) -->
+            <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                <div class="p-4 border-b bg-gray-50 flex justify-between items-center">
+                    <h3 class="font-bold">ไทม์ไลน์การใช้งานประจำวัน</h3>
+                    <div class="flex gap-2">
+                        <span class="flex items-center text-xs gap-1"><span class="w-3 h-3 bg-indigo-500 rounded"></span> จองแล้ว</span>
+                        <span class="flex items-center text-xs gap-1"><span class="w-3 h-3 bg-gray-200 rounded border"></span> ว่าง</span>
+                    </div>
+                </div>
+                <div class="overflow-x-auto hide-scroll" id="timeline-container">
+                    <!-- JS dynamic render timeline -->
+                </div>
+            </div>
+        </section>
+    </main>
+
+
+    <!-- Modal Form -->
+    <div id="booking-modal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-2xl w-full max-w-md overflow-hidden animate-in fade-in zoom-in duration-200">
+            <div class="bg-indigo-600 p-4 text-white flex justify-between items-center">
+                <h3 id="modal-title" class="font-bold text-lg">จองโต๊ะ/ห้อง</h3>
+                <button onclick="ui.closeBookingModal()" class="hover:rotate-90 transition-transform"><i class="fas fa-times"></i></button>
+            </div>
+            <form id="booking-form" class="p-6 space-y-4">
+                <input type="hidden" id="edit-id">
+                <div>
+                    <label class="block text-sm font-medium mb-1">เลือกทรัพยากร</label>
+                    <select id="form-resource" class="w-full border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500" required></select>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium mb-1">ชื่อผู้จอง</label>
+                        <input type="text" id="form-user" class="w-full border rounded-lg px-3 py-2 outline-none" required placeholder="ชื่อ-นามสกุล">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">วันที่</label>
+                        <input type="date" id="form-date" class="w-full border rounded-lg px-3 py-2 outline-none" required>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium mb-1">เวลาเริ่มต้น</label>
+                        <input type="time" id="form-start" class="w-full border rounded-lg px-3 py-2 outline-none" required>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium mb-1">เวลาสิ้นสุด</label>
+                        <input type="time" id="form-end" class="w-full border rounded-lg px-3 py-2 outline-none" required>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-1">วัตถุประสงค์</label>
+                    <textarea id="form-purpose" rows="2" class="w-full border rounded-lg px-3 py-2 outline-none" placeholder="เช่น ประชุมวางแผนงาน"></textarea>
+                </div>
+                <div class="flex gap-2 pt-4">
+                    <button type="button" onclick="ui.closeBookingModal()" class="flex-1 py-2 rounded-lg border font-medium hover:bg-gray-50">ยกเลิก</button>
+                    <button type="submit" class="flex-1 py-2 rounded-lg bg-indigo-600 text-white font-medium hover:bg-indigo-700">ยืนยันการจอง</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+
+    <!-- Success Toast -->
+    <div id="toast" class="fixed bottom-6 right-6 bg-green-600 text-white px-6 py-3 rounded-xl shadow-2xl transform translate-y-20 transition-transform duration-300 z-50">
+        <i class="fas fa-check-circle mr-2"></i> ทำรายการสำเร็จแล้ว!
+    </div>
+
+
+    <script>
+        /* --- 1. Data & State Management --- */
+        const INITIAL_DATA = {
+            rooms: [
+                { id: "R101", name: "ห้องประชุม 101", capacity: 10, features: ["โปรเจคเตอร์", "กระดานไวท์บอร์ด"] },
+                { id: "R102", name: "ห้องโฟกัส A", capacity: 4, features: ["สมาร์ททีวี"] },
+                { id: "T001", name: "โต๊ะทำงานริมหน้าต่าง", capacity: 1, features: ["ปลั๊กไฟ", "วิวสวน"] },
+                { id: "T002", name: "โต๊ะทำงานโซน B", capacity: 1, features: ["ปลั๊กไฟ"] },
+                { id: "R201", name: "โต๊ะ Hot Desk กลาง", capacity: 50, features: ["Wi-Fi 6", "คาเฟ่ใกล้ๆ"] }
+            ],
+            bookings: []
+        };
+
+
+        const app = {
+            data: JSON.parse(localStorage.getItem('bookingSystemData')) || INITIAL_DATA,
+            currentTab: 'rooms',
+            viewDate: new Date().toISOString().split('T')[0],
+
+
+            saveData() {
+                localStorage.setItem('bookingSystemData', JSON.stringify(this.data));
+            },
+
+
+            addBooking(booking) {
+                this.data.bookings.push(booking);
+                this.saveData();
+            },
+
+
+            updateBooking(id, updatedData) {
+                const index = this.data.bookings.findIndex(b => b.bookingId === id);
+                if (index !== -1) {
+                    this.data.bookings[index] = { ...this.data.bookings[index], ...updatedData };
+                    this.saveData();
+                }
+            },
+
+
+            deleteBooking(id) {
+                this.data.bookings = this.data.bookings.filter(b => b.bookingId !== id);
+                this.saveData();
+            },
+
+
+            checkOverlap(resourceId, date, startTime, endTime, excludeId = null) {
+                const start = new Date(`${date}T${startTime}`);
+                const end = new Date(`${date}T${endTime}`);
+
+
+                return this.data.bookings.some(b => {
+                    if (excludeId && b.bookingId === excludeId) return false;
+                    if (b.resourceId !== resourceId) return false;
+                    
+                    const bStart = new Date(`${b.startTime}`);
+                    const bEnd = new Date(`${b.endTime}`);
+                    // Overlap logic: (StartA < EndB) AND (EndA > StartB)
+                    return (start < bEnd && end > bStart);
+                });
+            },
+
+
+            changeViewDate(date) {
+                this.viewDate = date;
+                ui.renderTimeline();
+                ui.updateDateDisplay();
+            }
+        };
+
+
+        /* --- 2. UI Rendering Logic --- */
+        const ui = {
+            renderResources() {
+                const container = document.getElementById('resource-area');
+                const searchQuery = document.getElementById('search-input').value.toLowerCase();
+                const activeFeatures = Array.from(document.querySelectorAll('.feature-checkbox:checked')).map(cb => cb.value);
+
+
+                if (app.currentTab !== 'rooms') {
+                    container.classList.add('hidden');
+                    return;
+                }
+                container.classList.remove('hidden');
+
+
+                const filtered = app.data.rooms.filter(r => {
+                    const matchesSearch = r.name.toLowerCase().includes(searchQuery);
+                    const matchesFeatures = activeFeatures.every(f => r.features.includes(f));
+                    return matchesSearch && matchesFeatures;
+                });
+
+
+                container.innerHTML = filtered.map(r => `
+                    <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100 flex flex-col justify-between">
+                        <div>
+                            <div class="flex justify-between items-start mb-2">
+                                <h4 class="font-bold text-lg">${r.name}</h4>
+                                <span class="bg-indigo-50 text-indigo-700 text-xs px-2 py-1 rounded-md font-medium">ความจุ: ${r.capacity}</span>
+                            </div>
+                            <div class="flex flex-wrap gap-1 mb-4">
+                                ${r.features.map(f => `<span class="text-[10px] bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full">${f}</span>`).join('')}
+                            </div>
+                        </div>
+                        <button onclick="ui.openBookingModal('${r.id}')" class="w-full py-2 bg-indigo-50 text-indigo-600 rounded-lg font-medium hover:bg-indigo-100 transition">
+                            จองเลย
+                        </button>
+                    </div>
+                `).join('');
+            },
+
+
+            renderTimeline() {
+                const container = document.getElementById('timeline-container');
+                const hours = Array.from({length: 24}, (_, i) => `${i}:00`.padStart(5, '0'));
+                
+                let html = `<div class="timeline-grid min-w-[1500px]">
+                    <div class="sticky left-0 bg-gray-50 p-4 border-r font-bold z-10 text-sm">ทรัพยากร</div>
+                    ${hours.map(h => `<div class="p-2 text-center text-xs text-gray-500 border-b">${h}</div>`).join('')}
+                `;
+
+
+                app.data.rooms.forEach(r => {
+                    html += `<div class="sticky left-0 bg-white p-4 border-r border-t z-10 text-sm font-medium shadow-sm">${r.name}</div>`;
+                    
+                    // Create cell for the day
+                    html += `<div class="relative h-16 border-t bg-gray-50/30 col-span-24" onclick="ui.handleTimelineClick(event, '${r.id}')">`;
+                    
+                    // Render bookings for this resource on selected date
+                    const dayBookings = app.data.bookings.filter(b => 
+                        b.resourceId === r.id && b.startTime.startsWith(app.viewDate)
+                    );
+
+
+                    dayBookings.forEach(b => {
+                        const startH = new Date(b.startTime).getHours();
+                        const startM = new Date(b.startTime).getMinutes();
+                        const endH = new Date(b.endTime).getHours();
+                        const endM = new Date(b.endTime).getMinutes();
+
+
+                        const left = ((startH * 60) + startM) / (24 * 60) * 100;
+                        const width = (((endH * 60) + endM) - ((startH * 60) + startM)) / (24 * 60) * 100;
+
+
+                        html += `
+                            <div class="booking-block absolute top-2 bottom-2 bg-indigo-500 text-white rounded-md p-1.5 text-[10px] overflow-hidden shadow-sm z-20"
+                                 style="left: ${left}%; width: ${width}%"
+                                 onclick="event.stopPropagation(); ui.viewBookingDetails('${b.bookingId}')"
+                                 title="${b.userName}: ${b.purpose}">
+                                <div class="font-bold truncate">${b.userName}</div>
+                                <div class="truncate">${b.purpose || 'ไม่มีระบุ'}</div>
+                            </div>
+                        `;
+                    });
+                    html += `</div>`;
+                });
+
+
+                html += `</div>`;
+                container.innerHTML = html;
+            },
+
+
+            renderMyBookings() {
+                const container = document.getElementById('resource-area');
+                if (app.currentTab !== 'my-bookings') return;
+                
+                container.classList.remove('hidden');
+                const sorted = [...app.data.bookings].sort((a, b) => new Date(a.startTime) - new Date(b.startTime));
+
+
+                if (sorted.length === 0) {
+                    container.innerHTML = `<div class="col-span-2 text-center py-10 text-gray-400 italic">คุณยังไม่มีรายการจอง</div>`;
+                    return;
+                }
+
+
+                container.innerHTML = sorted.map(b => {
+                    const resource = app.data.rooms.find(r => r.id === b.resourceId);
+                    return `
+                    <div class="bg-white p-5 rounded-xl shadow-md border-l-4 border-indigo-600 flex flex-col justify-between">
+                        <div>
+                            <div class="text-indigo-600 font-bold mb-1">${resource ? resource.name : 'ไม่พบข้อมูล'}</div>
+                            <div class="text-sm text-gray-500 mb-2"><i class="far fa-calendar-alt mr-1"></i> ${new Date(b.startTime).toLocaleDateString('th-TH')}</div>
+                            <div class="text-sm mb-1"><b>เวลา:</b> ${new Date(b.startTime).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})} - ${new Date(b.endTime).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</div>
+                            <div class="text-sm mb-4"><b>วัตถุประสงค์:</b> ${b.purpose}</div>
+                        </div>
+                        <div class="flex gap-2">
+                            <button onclick="ui.openBookingModal('${b.resourceId}', '${b.bookingId}')" class="flex-1 py-1.5 bg-gray-100 rounded text-sm hover:bg-gray-200 transition">แก้ไข</button>
+                            <button onclick="ui.cancelBooking('${b.bookingId}')" class="flex-1 py-1.5 bg-red-50 text-red-600 rounded text-sm hover:bg-red-100 transition">ยกเลิก</button>
+                        </div>
+                    </div>
+                `}).join('');
+            },
+
+
+            switchTab(tab) {
+                app.currentTab = tab;
+                document.getElementById('tab-rooms').className = tab === 'rooms' ? 'px-6 py-3 font-medium text-indigo-600 border-b-2 border-indigo-600 transition' : 'px-6 py-3 font-medium text-gray-500 hover:text-indigo-600 transition';
+                document.getElementById('tab-my-bookings').className = tab === 'my-bookings' ? 'px-6 py-3 font-medium text-indigo-600 border-b-2 border-indigo-600 transition' : 'px-6 py-3 font-medium text-gray-500 hover:text-indigo-600 transition';
+                
+                this.renderResources();
+                this.renderMyBookings();
+            },
+
+
+            updateDateDisplay() {
+                const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+                document.getElementById('current-date-display').innerText = new Date(app.viewDate).toLocaleDateString('th-TH', options);
+                document.getElementById('date-picker').value = app.viewDate;
+            },
+
+
+            showToast() {
+                const toast = document.getElementById('toast');
+                toast.classList.remove('translate-y-20');
+                setTimeout(() => toast.classList.add('translate-y-20'), 3000);
+            }
+        };
+
+
+        /* --- 3. Event Handlers & Forms --- */
+        ui.openBookingModal = function(resourceId = '', editBookingId = null) {
+            const modal = document.getElementById('booking-modal');
+            const form = document.getElementById('booking-form');
+            const title = document.getElementById('modal-title');
+            
+            form.reset();
+            document.getElementById('edit-id').value = editBookingId || '';
+            
+            // Populate resource dropdown
+            const select = document.getElementById('form-resource');
+            select.innerHTML = app.data.rooms.map(r => `<option value="${r.id}">${r.name}</option>`).join('');
+            
+            if (editBookingId) {
+                const b = app.data.bookings.find(x => x.bookingId === editBookingId);
+                title.innerText = 'แก้ไขการจอง';
+                document.getElementById('form-resource').value = b.resourceId;
+                document.getElementById('form-user').value = b.userName;
+                document.getElementById('form-purpose').value = b.purpose;
+                document.getElementById('form-date').value = b.startTime.split('T')[0];
+                document.getElementById('form-start').value = b.startTime.split('T')[1].substring(0,5);
+                document.getElementById('form-end').value = b.endTime.split('T')[1].substring(0,5);
+            } else {
+                title.innerText = 'จองโต๊ะ/ห้อง';
+                if (resourceId) document.getElementById('form-resource').value = resourceId;
+                document.getElementById('form-date').value = app.viewDate;
+                document.getElementById('form-start').value = "09:00";
+                document.getElementById('form-end').value = "10:00";
+            }
+
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        };
+
+
+        ui.closeBookingModal = function() {
+            const modal = document.getElementById('booking-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+
+        ui.handleTimelineClick = function(e, resourceId) {
+            const rect = e.currentTarget.getBoundingClientRect();
+            const clickX = e.clientX - rect.left;
+            const percentage = clickX / rect.width;
+            const totalMinutes = 24 * 60 * percentage;
+            const h = Math.floor(totalMinutes / 60);
+            const m = Math.floor((totalMinutes % 60) / 15) * 15; // Round to 15 min
+
+
+            this.openBookingModal(resourceId);
+            document.getElementById('form-start').value = `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
+            document.getElementById('form-end').value = `${String(h+1).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
+        };
+
+
+        ui.cancelBooking = function(id) {
+            if (confirm('คุณแน่ใจหรือไม่ว่าต้องการยกเลิกการจองนี้?')) {
+                app.deleteBooking(id);
+                this.renderTimeline();
+                this.renderMyBookings();
+                this.showToast();
+            }
+        };
+
+
+        ui.viewBookingDetails = function(id) {
+            const b = app.data.bookings.find(x => x.bookingId === id);
+            const resource = app.data.rooms.find(r => r.id === b.resourceId);
+            alert(`รายละเอียดการจอง:\n\nผู้จอง: ${b.userName}\nทรัพยากร: ${resource.name}\nเวลา: ${b.startTime.replace('T', ' ')} ถึง ${b.endTime.split('T')[1]}\nวัตถุประสงค์: ${b.purpose}`);
+        };
+
+
+        // Initialize Filter Checkboxes
+        function initFilters() {
+            const allFeatures = [...new Set(app.data.rooms.flatMap(r => r.features))];
+            document.getElementById('feature-filters').innerHTML = allFeatures.map(f => `
+                <label class="flex items-center gap-2 text-sm cursor-pointer">
+                    <input type="checkbox" value="${f}" class="feature-checkbox rounded text-indigo-600 focus:ring-indigo-500" onchange="ui.renderResources()">
+                    ${f}
+                </label>
+            `).join('');
+        }
+
+
+        // Form Submit Handler
+        document.getElementById('booking-form').onsubmit = function(e) {
+            e.preventDefault();
+            
+            const editId = document.getElementById('edit-id').value;
+            const resourceId = document.getElementById('form-resource').value;
+            const date = document.getElementById('form-date').value;
+            const start = document.getElementById('form-start').value;
+            const end = document.getElementById('form-end').value;
+
+
+            // Basic Validation
+            if (start >= end) {
+                alert('เวลาสิ้นสุดต้องอยู่หลังเวลาเริ่มต้น');
+                return;
+            }
+
+
+            // Overlap Detection
+            if (app.checkOverlap(resourceId, date, start, end, editId)) {
+                alert('⚠️ ช่วงเวลานี้ถูกจองไปแล้ว กรุณาเลือกช่วงเวลาอื่น');
+                return;
+            }
+
+
+            const bookingData = {
+                bookingId: editId || 'B' + Date.now(),
+                resourceId: resourceId,
+                userName: document.getElementById('form-user').value,
+                startTime: `${date}T${start}`,
+                endTime: `${date}T${end}`,
+                purpose: document.getElementById('form-purpose').value
+            };
+
+
+            if (editId) {
+                app.updateBooking(editId, bookingData);
+            } else {
+                app.addBooking(bookingData);
+            }
+
+
+            ui.closeBookingModal();
+            ui.showToast();
+            ui.renderTimeline();
+            ui.renderMyBookings();
+        };
+
+
+        // Bootstrap App
+        window.onload = () => {
+            initFilters();
+            ui.updateDateDisplay();
+            ui.renderResources();
+            ui.renderTimeline();
+        };
+    </script>
+</body>
+</html>
+
